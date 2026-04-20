@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Registro de Asistencia</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #12100e;
+  --surface: #1c1916;
+  --surface2: #252118;
+  --surface3: #2e2820;
+  --gold: #e8b96a;
+  --gold-dim: rgba(232,185,106,0.1);
+  --gold-glow: rgba(232,185,106,0.3);
+  --gold-border: rgba(232,185,106,0.2);
+  --text: #f0ebe3;
+  --text-muted: #7a6f63;
+  --text-soft: #b5a99a;
+  --danger: #e07070;
+  --success: #7ec8a0;
+  --border: rgba(255,255,255,0.06);
+  --radius: 18px;
+  --radius-sm: 12px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* Texture overlay */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background-image: url("data:image/svg+xml,%3Csvg width='200' height='200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events:none; z-index:0; opacity:.6;
+}
+
+/* ── SCREENS ── */
+.screen { display:none; position:relative; z-index:1; }
+.screen.active { display:block; }
+
+/* ══════════════════════════════
+   SCREEN 0 — TURNO SELECTOR
+══════════════════════════════ */
+#screenTurno {
+  min-height:100vh;
+  display:none;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:32px 20px;
+}
+#screenTurno.active { display:flex; }
+
+.turno-header { text-align:center; margin-bottom:40px; }
+
+.brand-tag {
+  display:inline-block;
+  font-family:'DM Mono', monospace;
+  font-size:10px;
+  letter-spacing:.2em;
+  text-transform:uppercase;
+  color:var(--gold);
+  background:var(--gold-dim);
+  border:1px solid var(--gold-border);
+  padding:5px 14px;
+  border-radius:100px;
+  margin-bottom:20px;
+}
+
+.turno-header h1 {
+  font-family:'Playfair Display', serif;
+  font-size:32px;
+  font-weight:900;
+  line-height:1.1;
+  margin-bottom:8px;
+}
+
+.turno-header h1 em {
+  font-style:italic;
+  color:var(--gold);
+}
+
+.turno-header p {
+  font-size:13px;
+  color:var(--text-muted);
+  font-weight:300;
+}
+
+.day-label {
+  font-family:'DM Mono', monospace;
+  font-size:12px;
+  color:var(--text-soft);
+  text-align:center;
+  margin-bottom:20px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:10px 20px;
+  display:inline-block;
+  width:100%;
+  max-width:320px;
+}
+
+.turno-grid {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  width:100%;
+  max-width:320px;
+  margin-bottom:24px;
+}
+
+.turno-btn {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:20px 24px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  cursor:pointer;
+  transition:all .25s;
+  text-align:left;
+  color:var(--text);
+  width:100%;
+}
+
+.turno-btn:hover, .turno-btn:active {
+  border-color:var(--gold-border);
+  background:var(--gold-dim);
+  transform:scale(.99);
+}
+
+.turno-btn .t-time {
+  font-family:'Playfair Display', serif;
+  font-size:22px;
+  font-weight:700;
+  color:var(--gold);
+}
+
+.turno-btn .t-label {
+  font-size:12px;
+  color:var(--text-muted);
+  margin-top:2px;
+  font-weight:300;
+}
+
+.turno-btn .t-arrow {
+  font-size:20px;
+  color:var(--text-muted);
+}
+
+.turno-btn.disabled {
+  opacity:.35;
+  cursor:not-allowed;
+  pointer-events:none;
+}
+
+.turno-note {
+  font-size:12px;
+  color:var(--text-muted);
+  text-align:center;
+  max-width:320px;
+  line-height:1.6;
+}
+
+/* ══════════════════════════════
+   SCREEN 1 — MAIN APP
+══════════════════════════════ */
+#screenMain { padding:0 0 100px; }
+
+header {
+  padding:20px 16px 16px;
+  border-bottom:1px solid var(--border);
+  position:sticky;
+  top:0;
+  background:var(--bg);
+  z-index:50;
+}
+
+.header-top {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:14px;
+}
+
+.header-left h2 {
+  font-family:'Playfair Display', serif;
+  font-size:20px;
+  font-weight:700;
+  line-height:1.2;
+}
+
+.header-left h2 em { font-style:italic; color:var(--gold); }
+
+.header-left .turno-active {
+  font-family:'DM Mono', monospace;
+  font-size:11px;
+  color:var(--gold);
+  background:var(--gold-dim);
+  border:1px solid var(--gold-border);
+  padding:3px 10px;
+  border-radius:100px;
+  display:inline-block;
+  margin-top:4px;
+}
+
+.header-right { display:flex; gap:8px; }
+
+.icon-btn {
+  width:36px; height:36px;
+  border-radius:50%;
+  background:var(--surface);
+  border:1px solid var(--border);
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; font-size:15px;
+  transition:all .2s; color:var(--text-muted);
+  flex-shrink:0;
+}
+.icon-btn:hover { border-color:var(--gold-border); color:var(--gold); }
+
+.stats-row {
+  display:flex;
+  gap:8px;
+}
+
+.stat-pill {
+  flex:1;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:9px 10px;
+  text-align:center;
+}
+
+.stat-pill .sv {
+  font-family:'DM Mono', monospace;
+  font-size:20px;
+  font-weight:500;
+  color:var(--gold);
+  line-height:1;
+}
+
+.stat-pill .sl {
+  font-size:10px;
+  color:var(--text-muted);
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  margin-top:2px;
+}
+
+.search-wrap {
+  padding:12px 16px 0;
+  position:relative;
+}
+
+.search-icon {
+  position:absolute;
+  left:28px; top:50%;
+  transform:translateY(-30%);
+  color:var(--text-muted);
+  font-size:15px;
+  pointer-events:none;
+}
+
+#searchInput {
+  width:100%;
+  padding:13px 13px 13px 40px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  color:var(--text);
+  font-family:'DM Sans', sans-serif;
+  font-size:15px;
+  outline:none;
+  transition:border-color .2s, box-shadow .2s;
+}
+
+#searchInput:focus {
+  border-color:var(--gold-border);
+  box-shadow:0 0 0 3px rgba(232,185,106,0.07);
+}
+
+#searchInput::placeholder { color:var(--text-muted); }
+
+.result-count {
+  font-size:11px;
+  color:var(--text-muted);
+  padding:10px 16px 6px;
+  font-family:'DM Mono', monospace;
+}
+
+#namesList {
+  padding:0 16px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+
+.name-card {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:13px 14px;
+  cursor:pointer;
+  transition:all .2s;
+  position:relative;
+  overflow:hidden;
+}
+
+.name-card::after {
+  content:'';
+  position:absolute; inset:0;
+  background:var(--gold-dim);
+  opacity:0;
+  transition:opacity .2s;
+}
+
+.name-card:hover::after { opacity:1; }
+.name-card:active { transform:scale(.98); }
+
+.name-card .ni { display:flex; align-items:center; gap:12px; }
+
+.avatar {
+  width:40px; height:40px;
+  border-radius:50%;
+  background:var(--surface2);
+  border:1px solid var(--border);
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px; font-weight:600;
+  color:var(--gold);
+  flex-shrink:0;
+  font-family:'DM Mono', monospace;
+  transition:all .3s;
+}
+
+.nm { font-size:15px; font-weight:500; line-height:1.3; }
+.ns { font-size:11px; color:var(--text-muted); margin-top:1px; }
+
+.check-circle {
+  width:34px; height:34px;
+  border-radius:50%;
+  border:2px solid var(--border);
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px; color:var(--text-muted);
+  transition:all .3s; flex-shrink:0;
+}
+
+/* marked */
+.name-card.marked {
+  border-color:rgba(126,200,160,0.3);
+  pointer-events:none;
+}
+.name-card.marked .avatar {
+  background:var(--success);
+  color:#12100e;
+  border-color:var(--success);
+}
+.name-card.marked .check-circle {
+  background:var(--success);
+  border-color:var(--success);
+  color:#12100e;
+}
+.name-card.marked .ns { color:var(--success); }
+
+.empty-state {
+  text-align:center; padding:48px 16px;
+  color:var(--text-muted);
+}
+.empty-state .ei { font-size:36px; margin-bottom:12px; }
+.empty-state p { font-size:13px; }
+
+/* ── CLOCK BAR ── */
+.clock-bar {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:8px 16px;
+  border-bottom:1px solid var(--border);
+}
+.clock-bar .cd { font-size:12px; color:var(--text-muted); }
+.clock-bar .ct {
+  font-family:'DM Mono', monospace;
+  font-size:12px; color:var(--gold); font-weight:500;
+}
+
+/* ══════════════════════════════
+   MODAL — CONFIRMATION
+══════════════════════════════ */
+.overlay {
+  position:fixed; inset:0;
+  background:rgba(0,0,0,0.75);
+  z-index:300;
+  display:none; align-items:flex-end;
+  backdrop-filter:blur(4px);
+}
+.overlay.open { display:flex; }
+
+.modal-sheet {
+  background:var(--surface);
+  border-radius:28px 28px 0 0;
+  padding:28px 20px 44px;
+  width:100%;
+  border-top:1px solid var(--border);
+  animation:slideUp .3s cubic-bezier(.34,1.56,.64,1);
+}
+
+@keyframes slideUp {
+  from { transform:translateY(100px); opacity:0; }
+  to   { transform:translateY(0);     opacity:1; }
+}
+
+.modal-title {
+  font-family:'Playfair Display', serif;
+  font-size:22px;
+  font-weight:700;
+  margin-bottom:6px;
+  line-height:1.2;
+}
+.modal-title em { font-style:italic; color:var(--gold); }
+
+.modal-sub {
+  font-size:13px;
+  color:var(--text-muted);
+  margin-bottom:24px;
+  line-height:1.6;
+}
+
+.confirm-card {
+  background:var(--surface2);
+  border:1px solid var(--gold-border);
+  border-radius:var(--radius);
+  padding:16px;
+  display:flex; align-items:center; gap:14px;
+  margin-bottom:24px;
+}
+
+.confirm-card .c-avatar {
+  width:48px; height:48px;
+  border-radius:50%;
+  background:var(--gold-dim);
+  border:1px solid var(--gold-border);
+  display:flex; align-items:center; justify-content:center;
+  font-size:16px; font-weight:700;
+  color:var(--gold);
+  font-family:'DM Mono', monospace;
+  flex-shrink:0;
+}
+
+.confirm-card .c-name { font-size:17px; font-weight:600; }
+.confirm-card .c-turno {
+  font-size:12px;
+  color:var(--gold);
+  margin-top:2px;
+  font-family:'DM Mono', monospace;
+}
+
+.modal-btns { display:flex; flex-direction:column; gap:10px; }
+
+.btn-confirm {
+  width:100%; padding:15px;
+  background:var(--gold);
+  color:#12100e;
+  border:none;
+  border-radius:var(--radius-sm);
+  font-family:'DM Sans', sans-serif;
+  font-size:15px; font-weight:700;
+  cursor:pointer;
+  transition:opacity .2s;
+}
+.btn-confirm:hover { opacity:.9; }
+
+.btn-cancel {
+  width:100%; padding:13px;
+  background:transparent;
+  color:var(--text-muted);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  font-family:'DM Sans', sans-serif;
+  font-size:14px;
+  cursor:pointer;
+}
+
+/* ══════════════════════════════
+   MODAL — PIN
+══════════════════════════════ */
+.pin-modal {
+  position:fixed; inset:0;
+  background:rgba(0,0,0,0.85);
+  z-index:400;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+  backdrop-filter:blur(6px);
+}
+.pin-modal.open { display:flex; }
+
+.pin-inner {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:24px;
+  padding:32px 24px;
+  width:100%; max-width:320px;
+  text-align:center;
+}
+
+.pin-inner h3 {
+  font-family:'Playfair Display', serif;
+  font-size:20px; font-weight:700;
+  margin-bottom:6px;
+}
+.pin-inner p { font-size:13px; color:var(--text-muted); margin-bottom:24px; }
+
+.pin-dots {
+  display:flex; justify-content:center; gap:12px; margin-bottom:24px;
+}
+
+.pin-dot {
+  width:14px; height:14px;
+  border-radius:50%;
+  border:2px solid var(--border);
+  background:transparent;
+  transition:all .2s;
+}
+.pin-dot.filled { background:var(--gold); border-color:var(--gold); }
+.pin-dot.error  { background:var(--danger); border-color:var(--danger); }
+
+.pin-grid {
+  display:grid;
+  grid-template-columns:repeat(3, 1fr);
+  gap:10px;
+  margin-bottom:16px;
+}
+
+.pin-key {
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:16px 10px;
+  font-size:20px; font-weight:600;
+  cursor:pointer;
+  transition:all .15s;
+  color:var(--text);
+  font-family:'DM Mono', monospace;
+}
+.pin-key:active { background:var(--gold-dim); border-color:var(--gold-border); transform:scale(.95); }
+
+.pin-key.del { font-size:16px; color:var(--text-muted); }
+.pin-key.empty { pointer-events:none; background:transparent; border:none; }
+
+.pin-cancel {
+  font-size:13px; color:var(--text-muted);
+  cursor:pointer; padding:8px;
+  background:none; border:none; width:100%;
+  font-family:'DM Sans', sans-serif;
+}
+
+/* ══════════════════════════════
+   SCREEN 2 — RESUMEN
+══════════════════════════════ */
+#screenResumen {
+  min-height:100vh;
+  padding:32px 20px 60px;
+}
+
+.resumen-header {
+  text-align:center; margin-bottom:32px;
+}
+
+.resumen-header h2 {
+  font-family:'Playfair Display', serif;
+  font-size:28px; font-weight:900; line-height:1.2;
+  margin-bottom:6px;
+}
+.resumen-header h2 em { font-style:italic; color:var(--gold); }
+.resumen-header p { font-size:13px; color:var(--text-muted); }
+
+.resumen-big {
+  background:var(--surface);
+  border:1px solid var(--gold-border);
+  border-radius:var(--radius);
+  padding:28px;
+  text-align:center;
+  margin-bottom:20px;
+  position:relative;
+  overflow:hidden;
+}
+
+.resumen-big::before {
+  content:'';
+  position:absolute;
+  top:-60px; left:50%; transform:translateX(-50%);
+  width:200px; height:200px;
+  background:radial-gradient(circle, rgba(232,185,106,0.12) 0%, transparent 70%);
+}
+
+.resumen-pct {
+  font-family:'Playfair Display', serif;
+  font-size:64px; font-weight:900;
+  color:var(--gold);
+  line-height:1;
+  margin-bottom:4px;
+}
+
+.resumen-pct-label {
+  font-size:13px; color:var(--text-muted);
+  margin-bottom:20px;
+}
+
+.resumen-row {
+  display:flex; gap:12px; justify-content:center;
+}
+
+.resumen-mini {
+  background:var(--surface2);
+  border-radius:var(--radius-sm);
+  padding:12px 20px; text-align:center;
+  border:1px solid var(--border);
+}
+.resumen-mini .rv {
+  font-family:'DM Mono', monospace;
+  font-size:24px; font-weight:500;
+  line-height:1;
+}
+.resumen-mini .rl { font-size:11px; color:var(--text-muted); margin-top:3px; text-transform:uppercase; letter-spacing:.08em; }
+.resumen-mini.pres .rv { color:var(--success); }
+.resumen-mini.aus .rv  { color:var(--danger); }
+
+.resumen-section {
+  margin-bottom:20px;
+}
+
+.resumen-section h4 {
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:.12em;
+  color:var(--text-muted);
+  margin-bottom:10px;
+  padding-left:4px;
+  font-family:'DM Mono', monospace;
+}
+
+.resumen-list {
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+}
+
+.resumen-item {
+  display:flex; align-items:center; gap:10px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:10px 14px;
+}
+
+.resumen-item .ri-dot {
+  width:8px; height:8px; border-radius:50%; flex-shrink:0;
+}
+.resumen-item.pres .ri-dot { background:var(--success); }
+.resumen-item.aus  .ri-dot { background:var(--danger); }
+
+.resumen-item .ri-name { font-size:14px; font-weight:500; flex:1; }
+.resumen-item .ri-time {
+  font-family:'DM Mono', monospace;
+  font-size:11px; color:var(--text-muted);
+}
+
+.btn-volver {
+  width:100%;
+  padding:15px;
+  background:var(--surface);
+  color:var(--text);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  font-family:'DM Sans', sans-serif;
+  font-size:14px; font-weight:600;
+  cursor:pointer;
+  margin-top:8px;
+  transition:all .2s;
+}
+.btn-volver:hover { border-color:var(--gold-border); }
+
+/* ══════════════════════════════
+   SCREEN 3 — CONFIG
+══════════════════════════════ */
+#screenConfig {
+  min-height:100vh;
+  padding:32px 20px 60px;
+}
+
+#screenConfig h2 {
+  font-family:'Playfair Display', serif;
+  font-size:24px; font-weight:700; margin-bottom:6px;
+}
+#screenConfig .cfg-sub { font-size:13px; color:var(--text-muted); margin-bottom:28px; }
+
+.cfg-label {
+  font-size:11px;
+  text-transform:uppercase; letter-spacing:.1em;
+  color:var(--text-muted);
+  font-family:'DM Mono', monospace;
+  display:block; margin-bottom:6px;
+}
+
+.cfg-input {
+  width:100%;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  color:var(--text);
+  font-family:'DM Mono', monospace;
+  font-size:12px;
+  padding:12px 14px;
+  outline:none;
+  margin-bottom:18px;
+  transition:border-color .2s;
+}
+.cfg-input:focus { border-color:var(--gold-border); }
+.cfg-input::placeholder { color:var(--text-muted); }
+
+textarea.cfg-input { height:160px; resize:vertical; line-height:1.8; }
+
+.btn-save {
+  width:100%; padding:15px;
+  background:var(--gold); color:#12100e;
+  border:none; border-radius:var(--radius-sm);
+  font-family:'DM Sans', sans-serif;
+  font-size:15px; font-weight:700;
+  cursor:pointer; margin-bottom:10px;
+  transition:opacity .2s;
+}
+.btn-save:hover { opacity:.9; }
+
+/* ── TOAST ── */
+.toast {
+  position:fixed; bottom:28px; left:50%;
+  transform:translateX(-50%) translateY(120px);
+  background:var(--gold); color:#12100e;
+  padding:12px 20px;
+  border-radius:100px;
+  font-weight:600; font-size:13px;
+  z-index:999;
+  transition:transform .4s cubic-bezier(.34,1.56,.64,1);
+  white-space:nowrap;
+  box-shadow:0 8px 32px var(--gold-glow);
+  display:flex; align-items:center; gap:8px;
+}
+.toast.show { transform:translateX(-50%) translateY(0); }
+.toast.err { background:var(--danger); box-shadow:0 8px 32px rgba(224,112,112,.3); }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--surface3); border-radius:2px; }
+</style>
+</head>
+<body>
+
+<!-- ══ SCREEN 0: SELECCIÓN DE TURNO ══ -->
+<div id="screenTurno" class="screen active">
+  <div class="turno-header">
+    <div class="brand-tag" id="orgBadgeT">Agrupación</div>
+    <h1>Seleccioná<br>el <em>turno</em></h1>
+    <p>El encargado elige el horario antes de empezar</p>
+  </div>
+
+  <div class="day-label" id="dayLabelT">—</div>
+
+  <div class="turno-grid" id="turnoGrid">
+    <button class="turno-btn" onclick="selectTurno('17:00–18:00')">
+      <div><div class="t-time">17 – 18</div><div class="t-label">Primer turno</div></div>
+      <div class="t-arrow">›</div>
+    </button>
+    <button class="turno-btn" onclick="selectTurno('18:00–19:00')">
+      <div><div class="t-time">18 – 19</div><div class="t-label">Segundo turno</div></div>
+      <div class="t-arrow">›</div>
+    </button>
+    <button class="turno-btn" onclick="selectTurno('19:00–20:00')">
+      <div><div class="t-time">19 – 20</div><div class="t-label">Tercer turno</div></div>
+      <div class="t-arrow">›</div>
+    </button>
+  </div>
+
+  <p class="turno-note" id="turnoNote">Los turnos están disponibles los <strong>jueves</strong> y <strong>sábados</strong>.</p>
+</div>
+
+<!-- ══ SCREEN 1: LISTA PRINCIPAL ══ -->
+<div id="screenMain" class="screen">
+  <header>
+    <div class="header-top">
+      <div class="header-left">
+        <h2><em id="orgBadgeM">Agrupación</em></h2>
+        <div class="turno-active" id="turnoActiveLabel">Turno —</div>
+      </div>
+      <div class="header-right">
+        <div class="icon-btn" onclick="showResumen()" title="Ver resumen">📊</div>
+        <div class="icon-btn" onclick="requestConfig()" title="Configuración">⚙️</div>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-pill"><div class="sv" id="scTotal">0</div><div class="sl">Total</div></div>
+      <div class="stat-pill"><div class="sv" id="scPresentes">0</div><div class="sl">Presentes</div></div>
+      <div class="stat-pill"><div class="sv" id="scPendientes">0</div><div class="sl">Pendientes</div></div>
+    </div>
+  </header>
+
+  <div class="clock-bar">
+    <span class="cd" id="clockDate">—</span>
+    <span class="ct" id="clockTime">--:--:--</span>
+  </div>
+
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="searchInput" placeholder="Buscar nombre…" oninput="filterNames()" autocomplete="off" autocorrect="off" spellcheck="false">
+  </div>
+
+  <div class="result-count" id="resultCount"></div>
+  <div id="namesList"></div>
+</div>
+
+<!-- ══ SCREEN 2: RESUMEN DEL TURNO ══ -->
+<div id="screenResumen" class="screen">
+  <div class="resumen-header">
+    <div class="brand-tag">Resumen del turno</div>
+    <h2>Fin de <em>turno</em></h2>
+    <p id="resumenSubtitle">—</p>
+  </div>
+
+  <div class="resumen-big">
+    <div class="resumen-pct" id="resPct">0%</div>
+    <div class="resumen-pct-label">de asistencia</div>
+    <div class="resumen-row">
+      <div class="resumen-mini pres"><div class="rv" id="resPresentes">0</div><div class="rl">Presentes</div></div>
+      <div class="resumen-mini aus"><div class="rv" id="resAusentes">0</div><div class="rl">Ausentes</div></div>
+      <div class="resumen-mini"><div class="rv" id="resTotal2">0</div><div class="rl">Total</div></div>
+    </div>
+  </div>
+
+  <div class="resumen-section">
+    <h4>✓ Presentes</h4>
+    <div class="resumen-list" id="resPresentesList"></div>
+  </div>
+
+  <div class="resumen-section">
+    <h4>✗ Ausentes</h4>
+    <div class="resumen-list" id="resAusentesList"></div>
+  </div>
+
+  <button class="btn-volver" onclick="showScreen('screenMain')">← Volver a la lista</button>
+</div>
+
+<!-- ══ SCREEN 3: CONFIG ══ -->
+<div id="screenConfig" class="screen">
+  <h2>Configuración</h2>
+  <p class="cfg-sub">Solo el administrador puede editar estos datos.</p>
+
+  <label class="cfg-label">Nombre de la agrupación</label>
+  <input class="cfg-input" type="text" id="cfgOrg" placeholder="Ej: Academia de Arte Norte">
+
+  <label class="cfg-label">URL del Google Apps Script</label>
+  <input class="cfg-input" type="text" id="cfgUrl" placeholder="https://script.google.com/macros/s/...">
+
+  <label class="cfg-label">PIN de administrador (4 dígitos)</label>
+  <input class="cfg-input" type="password" id="cfgPin" placeholder="Dejar vacío mantiene el PIN actual" maxlength="4" inputmode="numeric">
+
+  <label class="cfg-label">Lista de integrantes (uno por línea)</label>
+  <textarea class="cfg-input" id="cfgNames" placeholder="Ana García&#10;Carlos López&#10;María Rodríguez&#10;..."></textarea>
+
+  <button class="btn-save" onclick="saveConfig()">💾 Guardar configuración</button>
+  <button class="btn-volver" onclick="showScreen('screenMain')">← Cancelar</button>
+</div>
+
+<!-- ══ MODAL: CONFIRMACIÓN ══ -->
+<div class="overlay" id="confirmOverlay">
+  <div class="modal-sheet">
+    <div class="modal-title">¿Confirmás la<br>asistencia de <em id="modalName">—</em>?</div>
+    <div class="modal-sub">Turno: <span id="modalTurno">—</span> · <span id="modalHora">—</span></div>
+    <div class="confirm-card">
+      <div class="c-avatar" id="modalAvatar">—</div>
+      <div>
+        <div class="c-name" id="modalNameBig">—</div>
+        <div class="c-turno" id="modalTurnoBig">—</div>
+      </div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-confirm" onclick="confirmAttendance()">✓ Confirmar asistencia</button>
+      <button class="btn-cancel"  onclick="closeConfirmModal()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: PIN ══ -->
+<div class="pin-modal" id="pinModal">
+  <div class="pin-inner">
+    <h3>🔒 Acceso admin</h3>
+    <p>Ingresá el PIN de administrador</p>
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot" id="d0"></div>
+      <div class="pin-dot" id="d1"></div>
+      <div class="pin-dot" id="d2"></div>
+      <div class="pin-dot" id="d3"></div>
+    </div>
+    <div class="pin-grid">
+      <button class="pin-key" onclick="pinKey('1')">1</button>
+      <button class="pin-key" onclick="pinKey('2')">2</button>
+      <button class="pin-key" onclick="pinKey('3')">3</button>
+      <button class="pin-key" onclick="pinKey('4')">4</button>
+      <button class="pin-key" onclick="pinKey('5')">5</button>
+      <button class="pin-key" onclick="pinKey('6')">6</button>
+      <button class="pin-key" onclick="pinKey('7')">7</button>
+      <button class="pin-key" onclick="pinKey('8')">8</button>
+      <button class="pin-key" onclick="pinKey('9')">9</button>
+      <button class="pin-key empty"></button>
+      <button class="pin-key" onclick="pinKey('0')">0</button>
+      <button class="pin-key del" onclick="pinKey('del')">⌫</button>
+    </div>
+    <button class="pin-cancel" onclick="closePinModal()">Cancelar</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONFIG ────────────────────────────────────────────────────
+const DEFAULT_PIN = '1234';
+
+let cfg = {
+  orgName:   localStorage.getItem('cfg_org')   || 'Mi Agrupación',
+  scriptUrl: localStorage.getItem('cfg_url')   || '',
+  pin:       localStorage.getItem('cfg_pin')   || DEFAULT_PIN,
+  names:     JSON.parse(localStorage.getItem('cfg_names') || 'null') || [
+    'Ana García','Carlos López','María Rodríguez','Juan Pérez',
+    'Laura Martínez','Diego Fernández','Sofía González',
+    'Martín Díaz','Valentina Torres','Nicolás Ramírez'
+  ]
+};
+
+let activeTurno = null;
+const marked = new Map(); // name → hora
+let pendingName = null;
+
+// ── CLOCK ─────────────────────────────────────────────────────
+const DIAS   = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const MESES  = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+function fmtDate(d) {
+  return `${DIAS[d.getDay()]}, ${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}`;
+}
+function isoDate(d) {
+  // Returns YYYY-MM-DD for sheet naming in Apps Script
+  return d.toISOString().split('T')[0];
+}
+// ── PERSISTENCIA LOCAL ───────────────────────────────────────
+function storageKey(turno) {
+  return 'att_' + isoDate(new Date()) + '_' + turno;
+}
+
+function saveToLocalStorage() {
+  const data = [...marked.entries()].map(([name, hora]) => ({ name, hora }));
+  localStorage.setItem(storageKey(activeTurno), JSON.stringify(data));
+}
+
+function loadFromLocalStorage(turno) {
+  try {
+    const saved = localStorage.getItem(storageKey(turno));
+    if (saved) {
+      JSON.parse(saved).forEach(({ name, hora }) => marked.set(name, hora));
+    }
+  } catch(e) {}
+}
+
+// ── SINCRONIZACIÓN CON SERVIDOR ───────────────────────────────
+async function syncFromServer(turno) {
+  if (!cfg.scriptUrl) return;
+  try {
+    const fecha = isoDate(new Date());
+    const url = cfg.scriptUrl
+      + '?action=getAttendance'
+      + '&fecha=' + encodeURIComponent(fecha)
+      + '&turno=' + encodeURIComponent(turno);
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.status === 'ok' && data.registros && data.registros.length > 0) {
+      let nuevos = 0;
+      data.registros.forEach(r => {
+        if (!marked.has(r.nombre)) {
+          marked.set(r.nombre, r.hora);
+          nuevos++;
+        }
+      });
+      if (nuevos > 0) {
+        saveToLocalStorage();
+        renderNames(document.getElementById('searchInput').value);
+        toast('↻ ' + nuevos + ' registro' + (nuevos !== 1 ? 's' : '') + ' sincronizado' + (nuevos !== 1 ? 's' : '') + ' del servidor');
+      }
+    }
+  } catch(e) {
+    // Sin conexión — continúa con localStorage
+  }
+}
+
+function fmtTime(d) {
+  return d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+
+function tickClock() {
+  const now = new Date();
+  const dateStr = fmtDate(now);
+  const timeStr = fmtTime(now);
+  const el1 = document.getElementById('clockDate');
+  const el2 = document.getElementById('clockTime');
+  if (el1) el1.textContent = dateStr;
+  if (el2) el2.textContent = timeStr;
+}
+setInterval(tickClock, 1000);
+tickClock();
+
+// ── HELPERS ───────────────────────────────────────────────────
+function initials(n) {
+  return n.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ── TOAST ─────────────────────────────────────────────────────
+let toastT;
+function toast(msg, err=false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (err?' err':'') + ' show';
+  clearTimeout(toastT);
+  toastT = setTimeout(()=>t.classList.remove('show'), 3200);
+}
+
+// ── TURNO SELECTION ───────────────────────────────────────────
+function initTurnoScreen() {
+  const now = new Date();
+  const dow = now.getDay(); // 4=Thu, 6=Sat
+  const dateStr = fmtDate(now);
+
+  document.getElementById('orgBadgeT').textContent = cfg.orgName;
+  document.getElementById('dayLabelT').textContent = `📅 ${dateStr}`;
+
+  const isValidDay = dow === 4 || dow === 6;
+  const btns = document.querySelectorAll('.turno-btn');
+
+  if (!isValidDay) {
+    btns.forEach(b => b.classList.add('disabled'));
+    document.getElementById('turnoNote').innerHTML =
+      '⚠️ Hoy no hay clase programada. Los turnos están habilitados solo los <strong>jueves</strong> y <strong>sábados</strong>.<br><br><span style="color:var(--gold);cursor:pointer;text-decoration:underline;" onclick="forceUnlock()">Encargado: continuar de todas formas</span>';
+  } else {
+    document.getElementById('turnoNote').innerHTML =
+      'Seleccioná el turno que va a comenzar.';
+  }
+}
+
+function forceUnlock() {
+  document.querySelectorAll('.turno-btn').forEach(b => b.classList.remove('disabled'));
+  document.getElementById('turnoNote').textContent = 'Modo manual activado.';
+}
+
+async function selectTurno(turno) {
+  activeTurno = turno;
+  marked.clear();
+
+  // 1) Restaurar desde localStorage (instantáneo)
+  loadFromLocalStorage(turno);
+
+  document.getElementById('orgBadgeM').textContent = cfg.orgName;
+  document.getElementById('turnoActiveLabel').textContent = 'Turno ' + turno;
+  renderNames();
+  showScreen('screenMain');
+
+  // 2) Sincronizar desde el servidor (no bloquea la UI)
+  syncFromServer(turno);
+}
+
+// ── RENDER NAMES ──────────────────────────────────────────────
+function renderNames(filter='') {
+  const q = filter.toLowerCase().trim();
+  const filtered = cfg.names.filter(n => n.toLowerCase().includes(q));
+
+  document.getElementById('scTotal').textContent     = cfg.names.length;
+  document.getElementById('scPresentes').textContent = marked.size;
+  document.getElementById('scPendientes').textContent= cfg.names.length - marked.size;
+
+  const rc = document.getElementById('resultCount');
+  const nl = document.getElementById('namesList');
+
+  if (!filtered.length) {
+    rc.textContent = '';
+    nl.innerHTML = `<div class="empty-state"><div class="ei">🔎</div><p>No se encontró "<strong>${filter}</strong>"</p></div>`;
+    return;
+  }
+
+  rc.textContent = q ? `${filtered.length} resultado${filtered.length!==1?'s':''}` : `${cfg.names.length} integrantes`;
+
+  // Sort: unmarked first, then marked
+  const sorted = [...filtered].sort((a,b) => {
+    const am = marked.has(a), bm = marked.has(b);
+    if (am && !bm) return 1;
+    if (!am && bm) return -1;
+    return a.localeCompare(b);
+  });
+
+  nl.innerHTML = sorted.map(name => {
+    const isMarked = marked.has(name);
+    const hora = isMarked ? marked.get(name) : '';
+    return `
+    <div class="name-card ${isMarked?'marked':''}" onclick="${isMarked?'':'openConfirmModal(\''+name.replace(/'/g,"\\'")+'\')'}" >
+      <div class="ni">
+        <div class="avatar">${initials(name)}</div>
+        <div>
+          <div class="nm">${name}</div>
+          <div class="ns">${isMarked ? '✓ Marcado a las '+hora : 'Tocar para marcar ingreso'}</div>
+        </div>
+      </div>
+      <div class="check-circle">${isMarked?'✓':'○'}</div>
+    </div>`;
+  }).join('');
+}
+
+function filterNames() {
+  renderNames(document.getElementById('searchInput').value);
+}
+
+// ── CONFIRM MODAL ─────────────────────────────────────────────
+function openConfirmModal(name) {
+  pendingName = name;
+  const now = new Date();
+  const hora = fmtTime(now);
+
+  document.getElementById('modalName').textContent    = name;
+  document.getElementById('modalNameBig').textContent = name;
+  document.getElementById('modalAvatar').textContent  = initials(name);
+  document.getElementById('modalTurno').textContent   = 'Turno ' + activeTurno;
+  document.getElementById('modalHora').textContent    = hora;
+  document.getElementById('modalTurnoBig').textContent= 'Turno ' + activeTurno + ' · ' + hora;
+
+  document.getElementById('confirmOverlay').classList.add('open');
+}
+
+function closeConfirmModal() {
+  document.getElementById('confirmOverlay').classList.remove('open');
+  pendingName = null;
+}
+
+async function confirmAttendance() {
+  if (!pendingName) return;
+  const name = pendingName;
+  const now  = new Date();
+  const hora = fmtTime(now);
+  const fecha= fmtDate(now);
+
+  closeConfirmModal();
+  marked.set(name, hora);
+  saveToLocalStorage();
+  renderNames(document.getElementById('searchInput').value);
+  toast(`✓ ${name} registrado/a`);
+
+  // Send to Google Sheets
+  if (cfg.scriptUrl) {
+    try {
+      await fetch(cfg.scriptUrl, {
+        method:'POST', mode:'no-cors',
+        headers:{'Content-Type':'text/plain'},
+        body: JSON.stringify({ nombre:name, fecha:isoDate(now), hora, turno:activeTurno })
+      });
+    } catch(e) {
+      toast('⚠️ Sin conexión — guardado localmente', true);
+    }
+  }
+}
+
+// ── RESUMEN ───────────────────────────────────────────────────
+function showResumen() {
+  const total    = cfg.names.length;
+  const presentes= marked.size;
+  const ausentes = total - presentes;
+  const pct      = total > 0 ? Math.round(presentes/total*100) : 0;
+
+  document.getElementById('resPct').textContent       = pct + '%';
+  document.getElementById('resPresentes').textContent = presentes;
+  document.getElementById('resAusentes').textContent  = ausentes;
+  document.getElementById('resTotal2').textContent    = total;
+  document.getElementById('resumenSubtitle').textContent =
+    `Turno ${activeTurno} · ${fmtDate(new Date())}`;
+
+  const pList = document.getElementById('resPresentesList');
+  const aList = document.getElementById('resAusentesList');
+
+  if (presentes === 0) {
+    pList.innerHTML = `<div class="resumen-item pres"><div class="ri-dot"></div><div class="ri-name" style="color:var(--text-muted)">Ninguno marcado aún</div></div>`;
+  } else {
+    pList.innerHTML = [...marked.entries()].map(([n,h]) => `
+      <div class="resumen-item pres">
+        <div class="ri-dot"></div>
+        <div class="ri-name">${n}</div>
+        <div class="ri-time">${h}</div>
+      </div>`).join('');
+  }
+
+  if (ausentes === 0) {
+    aList.innerHTML = `<div class="resumen-item aus"><div class="ri-dot"></div><div class="ri-name" style="color:var(--text-muted)">¡Todos presentes!</div></div>`;
+  } else {
+    aList.innerHTML = cfg.names.filter(n => !marked.has(n)).map(n => `
+      <div class="resumen-item aus">
+        <div class="ri-dot"></div>
+        <div class="ri-name">${n}</div>
+        <div class="ri-time">—</div>
+      </div>`).join('');
+  }
+
+  showScreen('screenResumen');
+}
+
+// ── PIN ───────────────────────────────────────────────────────
+let pinBuffer = '';
+let pinTarget = null; // callback after correct PIN
+
+function requestConfig() {
+  pinTarget = () => {
+    document.getElementById('cfgOrg').value   = cfg.orgName;
+    document.getElementById('cfgUrl').value   = cfg.scriptUrl;
+    document.getElementById('cfgPin').value   = '';
+    document.getElementById('cfgNames').value = cfg.names.join('\n');
+    showScreen('screenConfig');
+  };
+  openPinModal();
+}
+
+function openPinModal() {
+  pinBuffer = '';
+  updatePinDots();
+  document.getElementById('pinModal').classList.add('open');
+}
+
+function closePinModal() {
+  pinBuffer = '';
+  updatePinDots();
+  document.getElementById('pinModal').classList.remove('open');
+}
+
+function updatePinDots(state='') {
+  for (let i=0;i<4;i++) {
+    const d = document.getElementById('d'+i);
+    d.className = 'pin-dot';
+    if (state === 'error') d.classList.add('error');
+    else if (i < pinBuffer.length) d.classList.add('filled');
+  }
+}
+
+function pinKey(k) {
+  if (k === 'del') {
+    pinBuffer = pinBuffer.slice(0,-1);
+    updatePinDots();
+    return;
+  }
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += k;
+  updatePinDots();
+
+  if (pinBuffer.length === 4) {
+    setTimeout(() => {
+      if (pinBuffer === cfg.pin) {
+        closePinModal();
+        if (pinTarget) { pinTarget(); pinTarget=null; }
+      } else {
+        updatePinDots('error');
+        setTimeout(() => { pinBuffer=''; updatePinDots(); }, 700);
+        toast('PIN incorrecto', true);
+      }
+    }, 150);
+  }
+}
+
+// ── CONFIG SAVE ───────────────────────────────────────────────
+function saveConfig() {
+  const org   = document.getElementById('cfgOrg').value.trim();
+  const url   = document.getElementById('cfgUrl').value.trim();
+  const pin   = document.getElementById('cfgPin').value.trim();
+  const names = document.getElementById('cfgNames').value
+                  .split('\n').map(n=>n.trim()).filter(Boolean);
+
+  if (!names.length) { toast('Ingresá al menos un nombre', true); return; }
+
+  cfg.orgName   = org || 'Mi Agrupación';
+  cfg.scriptUrl = url;
+  if (pin && /^\d{4}$/.test(pin)) cfg.pin = pin;
+  cfg.names     = names;
+
+  localStorage.setItem('cfg_org',   cfg.orgName);
+  localStorage.setItem('cfg_url',   cfg.scriptUrl);
+  localStorage.setItem('cfg_pin',   cfg.pin);
+  localStorage.setItem('cfg_names', JSON.stringify(cfg.names));
+
+  toast('✓ Configuración guardada');
+  showScreen('screenMain');
+  renderNames();
+  document.getElementById('orgBadgeM').textContent = cfg.orgName;
+  document.getElementById('orgBadgeT').textContent = cfg.orgName;
+}
+
+// ── INIT ──────────────────────────────────────────────────────
+initTurnoScreen();
+</script>
+</body>
+</html>
